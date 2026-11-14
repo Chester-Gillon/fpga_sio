@@ -820,11 +820,11 @@ c. Switch port VLAN configuration:
 Attempted to use the full duplex 10G bandwidth on the MRMAC port connected to the switch, by requesting 5000M on each of the
 two switch ports under test.
 
-This running on:
+This is running on:
 a. CPU 12th Gen Intel(R) Core(TM) i3-12100 
 b. CPU has avx2 instructions, debugging shows /opt/intel/oneapi/ipp/2026.1/lib/libippdcl9.so.12.1 loaded.
    From https://www.intel.com/content/www/us/en/developer/articles/technical/understanding-cpu-optimized-code-used-in-intel-ipp.html
-   the l9 means "Optimized for processors with Intel® Advanced Vector Extensions 2 (Intel AVX2)"
+   the l9 means "Optimized for processors with Intel Advanced Vector Extensions 2 (Intel AVX2)"
 c. AlmaLinux 10.2, with Kernel 6.12.0-211.74.1.el10_2.x86_64
 d. Single DDR5 16GB 4400 MT/s 64-bit DIMM
 
@@ -943,7 +943,7 @@ statistics, but maybe just different reporting intervals.
 7.2. No software FCS
 ~~~~~~~~~~~~~~~~~~~~
 
-Since the FCS is handled by the MRMAC, just with the loopback test with no forcing the software FCS implementation.
+Since the FCS is handled by the MRMAC, just with the default IPP implementation with no forcing the software FCS implementation.
 
 With 1518 non-Jumbo packet size:
 $ mrmac_ethernet/mrmac_switch_test -n 0 -p 25-26 -r 5000 

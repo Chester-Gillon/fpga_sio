@@ -1,0 +1,1732 @@
+1. Test different packets sizes and software FCS implementations
+----------------------------------------------------------------
+
+For this U200_100G_ether_duplex design conneted with a DAC cable between ports 0 and 1,
+i.e. loopbacked externally.
+
+Attempted to use the full 100G bandwidth on the CMAC port connected to the switch, by requesting 50000M on each of the
+two switch ports under test. Albeit by using the DAC cable between a pair of ports, one port is transmit only and
+the other receive only.
+
+Without further tests not sure if the XDMA could achieve a higher transfer rate using one full duplex channel,
+rather than two half duplex channels.
+
+Unlike mrmac_switch_test_notes.txt since a switch isn't used the maximum packet size tested is the default
+9596 bytes (excluding FCS) configured for the CMAC.
+
+This is running on:
+a. Dual Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz
+b. CPU has avx512cd avx512bw avx512vl instructions.
+   Debugging shows /opt/intel/oneapi/ipp/2026.0/lib/libippdck0.so.12.0 loaded.
+   From https://www.intel.com/content/www/us/en/developer/articles/technical/understanding-cpu-optimized-code-used-in-intel-ipp.html
+   the k0 means "Optimized for processors with Intel Advanced Vector Extensions 512 (Intel AVX-512)"
+c. AlmaLinux 8.10, with Kernel 4.18.0-553.184.2.el8_10.x86_64
+d. 12 DDR4 8GB 2666 MT/s 72-bit DIMMs.
+   However, not sure how buffers used for the test are distributed across the different memory channels.
+
+Summary is:
+a. No failures during the test.
+b. Enabling software FCS can slow down the achieved bandwidth.
+   C is slower than ZLIB.
+   ZLIB is slower than IPP.
+c. With IPP and 1518 length frames, the bottleneck appears to be the frame rate rather than if software is inserting or checking
+   the FCS calculation.
+
+1.1. No software FCS
+~~~~~~~~~~~~~~~~~~~~
+
+Since the FCS is handled by the CMAC, just with the default IPP implementation with no forcing the software FCS implementation.
+
+Ensure the CMAC has the defaults for the FCS:
+$ cmac_ethernet/cmac_configuration ctl_tx_fcs_ins_enable=1 ctl_rx_delete_fcs=1
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Design U200_100G_ether_duplex device 0000:31:00.0 port 0 field ctl_tx_fcs_ins_enable value unchanged at value 1
+Design U200_100G_ether_duplex device 0000:31:00.0 port 0 field ctl_rx_delete_fcs changed from 0 -> 1
+Design U200_100G_ether_duplex device 0000:31:00.0 port 1 field ctl_tx_fcs_ins_enable value unchanged at value 1
+Design U200_100G_ether_duplex device 0000:31:00.0 port 1 field ctl_rx_delete_fcs changed from 0 -> 1
+
+With 1518 non-Jumbo packet size:
+$ cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T213544_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 1518
+Max packet len (excluding FCS) = 1518
+Insert transmit FCS = No
+Verify receive FCS = No
+FCS implementation = IPP
+Press Ctrl-C to stop test at end of next test interval
+
+21:35:56.647
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+     10291241       10291192              0              0              0              0              0      1029124.0        6347.64
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+21:36:06.647
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+     10323771       10323772              0              0              0              0              0      1032377.2        6367.70
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+21:36:16.647
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+     10342083       10342082              0              0              0              0              0      1034208.2        6379.00
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667922969
+  TX_TOTAL_PACKETS           :        30957079
+  TX_TOTAL_GOOD_PACKETS      :        30957079
+  TX_TOTAL_BYTES             :     47116674238
+  TX_TOTAL_GOOD_BYTES        :     47116674238
+  TX_PACKET_1519_1522_BYTES  :        30957079
+  TX_UNICAST                 :        30957079
+  TX_VLAN                    :        30957079
+  RX_RSFEC_CW_INC            :       585934725
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667922955
+  RX_TOTAL_PACKETS           :        30957079
+  RX_TOTAL_GOOD_PACKETS      :        30957079
+  RX_TOTAL_BYTES             :     47116674238
+  RX_TOTAL_GOOD_BYTES        :     47116674238
+  RX_PACKET_1519_1522_BYTES  :        30957079
+  RX_UNICAST                 :        30957079
+  RX_VLAN                    :        30957079
+  RX_RSFEC_CW_INC            :       585934725
+Max pending rx frames = 25 out of 1656
+
+With maximum jumbo packet size 9596:
+$ cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000 -f 9596:9596
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T213658_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 9596
+Max packet len (excluding FCS) = 9596
+Insert transmit FCS = No
+Verify receive FCS = No
+FCS implementation = IPP
+Press Ctrl-C to stop test at end of next test interval
+
+21:37:11.014
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      8426053        8426004              0              0              0              0              0       842605.3       32423.45
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+21:37:21.014
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      8424643        8424643              0              0              0              0              0       842464.3       32418.03
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+21:37:31.014
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      8422207        8422207              0              0              0              0              0       842220.7       32408.65
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667922449
+  TX_TOTAL_PACKETS           :        25272880
+  TX_TOTAL_GOOD_PACKETS      :        25272880
+  TX_TOTAL_BYTES             :    242619656752
+  TX_TOTAL_GOOD_BYTES        :    242619648000
+  TX_PACKET_LARGE            :        25272880
+  TX_UNICAST                 :        25272880
+  TX_VLAN                    :        25272880
+  RX_RSFEC_CW_INC            :       585934694
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667922450
+  RX_TOTAL_PACKETS           :        25272880
+  RX_TOTAL_GOOD_PACKETS      :        25272880
+  RX_TOTAL_BYTES             :    242619655392
+  RX_TOTAL_GOOD_BYTES        :    242619648000
+  RX_PACKET_LARGE            :        25272880
+  RX_UNICAST                 :        25272880
+  RX_VLAN                    :        25272880
+  RX_RSFEC_CW_INC            :       585934694
+Max pending rx frames = 25 out of 1656
+
+1.2. Software inserts FCS on transmission
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Change MRMAC configuration to disable the MRMAC inserting the FCS on transmission:
+$ cmac_ethernet/cmac_configuration ctl_tx_fcs_ins_enable=0 ctl_rx_delete_fcs=1
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Design U200_100G_ether_duplex device 0000:31:00.0 port 0 field ctl_tx_fcs_ins_enable changed from 1 -> 0
+Design U200_100G_ether_duplex device 0000:31:00.0 port 0 field ctl_rx_delete_fcs value unchanged at value 1
+Design U200_100G_ether_duplex device 0000:31:00.0 port 1 field ctl_tx_fcs_ins_enable changed from 1 -> 0
+Design U200_100G_ether_duplex device 0000:31:00.0 port 1 field ctl_rx_delete_fcs value unchanged at value 1
+
+Test all implementations with 1518 non-Jumbo packet size:
+$ (ETHERNET_FCS_IMPLEMENTATION=C cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T215752_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 1518
+Max packet len (excluding FCS) = 1518
+Insert transmit FCS = Yes
+Verify receive FCS = No
+FCS implementation = C
+Press Ctrl-C to stop test at end of next test interval
+
+21:58:04.774
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+       193864         193862              0              0              0              0              0        19386.3         119.57
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+21:58:14.774
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+       193857         193857              0              0              0              0              0        19385.7         119.57
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+21:58:24.774
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+       193980         193980              0              0              0              0              0        19398.0         119.65
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667954315
+  TX_TOTAL_PACKETS           :          581701
+  TX_TOTAL_GOOD_PACKETS      :          581701
+  TX_TOTAL_BYTES             :       885348922
+  TX_TOTAL_GOOD_BYTES        :       885348922
+  TX_PACKET_1519_1522_BYTES  :          581701
+  TX_UNICAST                 :          581701
+  TX_VLAN                    :          581701
+  RX_RSFEC_CW_INC            :       585936626
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667954296
+  RX_TOTAL_PACKETS           :          581701
+  RX_TOTAL_GOOD_PACKETS      :          581701
+  RX_TOTAL_BYTES             :       885348922
+  RX_TOTAL_GOOD_BYTES        :       885348922
+  RX_PACKET_1519_1522_BYTES  :          581701
+  RX_UNICAST                 :          581701
+  RX_VLAN                    :          581701
+  RX_RSFEC_CW_INC            :       585936625
+Max pending rx frames = 1 out of 1656
+
+$ (ETHERNET_FCS_IMPLEMENTATION=ZLIB cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T215853_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 1518
+Max packet len (excluding FCS) = 1518
+Insert transmit FCS = Yes
+Verify receive FCS = No
+FCS implementation = ZLIB
+Press Ctrl-C to stop test at end of next test interval
+
+21:59:05.574
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      5199716        5199713              0              0              0              0              0       519971.5        3207.18
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+21:59:15.574
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      5439329        5439329              0              0              0              0              0       543932.9        3354.98
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+21:59:25.574
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      5528188        5528188              0              0              0              0              0       552818.8        3409.79
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667921977
+  TX_TOTAL_PACKETS           :        16167233
+  TX_TOTAL_GOOD_PACKETS      :        16167233
+  TX_TOTAL_BYTES             :     24606528626
+  TX_TOTAL_GOOD_BYTES        :     24606528626
+  TX_PACKET_1519_1522_BYTES  :        16167233
+  TX_UNICAST                 :        16167233
+  TX_VLAN                    :        16167233
+  RX_RSFEC_CW_INC            :       585934665
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667921968
+  RX_TOTAL_PACKETS           :        16167233
+  RX_TOTAL_GOOD_PACKETS      :        16167233
+  RX_TOTAL_BYTES             :     24606528626
+  RX_TOTAL_GOOD_BYTES        :     24606528626
+  RX_PACKET_1519_1522_BYTES  :        16167233
+  RX_UNICAST                 :        16167233
+  RX_VLAN                    :        16167233
+  RX_RSFEC_CW_INC            :       585934664
+Max pending rx frames = 3 out of 1656
+
+$ (ETHERNET_FCS_IMPLEMENTATION=IPP cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T215950_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 1518
+Max packet len (excluding FCS) = 1518
+Insert transmit FCS = Yes
+Verify receive FCS = No
+FCS implementation = IPP
+Press Ctrl-C to stop test at end of next test interval
+
+22:00:02.724
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+     10276800       10276751              0              0              0              0              0      1027679.9        6338.73
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:00:12.724
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+     10394294       10394294              0              0              0              0              0      1039429.4        6411.20
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:00:22.724
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+     10407862       10407862              0              0              0              0              0      1040786.2        6419.57
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667921840
+  TX_TOTAL_PACKETS           :        31078937
+  TX_TOTAL_GOOD_PACKETS      :        31078937
+  TX_TOTAL_BYTES             :     47302142114
+  TX_TOTAL_GOOD_BYTES        :     47302142114
+  TX_PACKET_1519_1522_BYTES  :        31078937
+  TX_UNICAST                 :        31078937
+  TX_VLAN                    :        31078937
+  RX_RSFEC_CW_INC            :       585934657
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667921846
+  RX_TOTAL_PACKETS           :        31078937
+  RX_TOTAL_GOOD_PACKETS      :        31078937
+  RX_TOTAL_BYTES             :     47302142114
+  RX_TOTAL_GOOD_BYTES        :     47302142114
+  RX_PACKET_1519_1522_BYTES  :        31078937
+  RX_UNICAST                 :        31078937
+  RX_VLAN                    :        31078937
+  RX_RSFEC_CW_INC            :       585934657
+Max pending rx frames = 25 out of 1656
+
+Test all implementations with maximum jumbo packet size 9596:
+$ (ETHERNET_FCS_IMPLEMENTATION=C cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000 -f 9596:9596)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T220230_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 9596
+Max packet len (excluding FCS) = 9596
+Insert transmit FCS = Yes
+Verify receive FCS = No
+FCS implementation = C
+Press Ctrl-C to stop test at end of next test interval
+
+22:02:42.407
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+        31172          31170              0              0              0              0              0         3117.1         119.95
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:02:52.407
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+        31135          31135              0              0              0              0              0         3113.5         119.81
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:03:02.407
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+        31168          31168              0              0              0              0              0         3116.9         119.94
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9668041389
+  TX_TOTAL_PACKETS           :           93475
+  TX_TOTAL_GOOD_PACKETS      :           93475
+  TX_TOTAL_BYTES             :       897360000
+  TX_TOTAL_GOOD_BYTES        :       897360000
+  TX_PACKET_LARGE            :           93475
+  TX_UNICAST                 :           93475
+  TX_VLAN                    :           93475
+  RX_RSFEC_CW_INC            :       585941903
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9668041370
+  RX_TOTAL_PACKETS           :           93475
+  RX_TOTAL_GOOD_PACKETS      :           93475
+  RX_TOTAL_BYTES             :       897360000
+  RX_TOTAL_GOOD_BYTES        :       897360000
+  RX_PACKET_LARGE            :           93475
+  RX_UNICAST                 :           93475
+  RX_VLAN                    :           93475
+  RX_RSFEC_CW_INC            :       585941901
+Max pending rx frames = 1 out of 1656
+
+$ (ETHERNET_FCS_IMPLEMENTATION=ZLIB cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000 -f 9596:9596)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T220343_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 9596
+Max packet len (excluding FCS) = 9596
+Insert transmit FCS = Yes
+Verify receive FCS = No
+FCS implementation = ZLIB
+Press Ctrl-C to stop test at end of next test interval
+
+22:03:55.558
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      1281083        1281081              0              0              0              0              0       128108.2        4929.60
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:04:05.558
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      1284505        1284505              0              0              0              0              0       128450.5        4942.78
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:04:15.558
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      1287598        1287598              0              0              0              0              0       128759.8        4954.68
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667923847
+  TX_TOTAL_PACKETS           :         3853186
+  TX_TOTAL_GOOD_PACKETS      :         3853186
+  TX_TOTAL_BYTES             :     36990585600
+  TX_TOTAL_GOOD_BYTES        :     36990585600
+  TX_PACKET_LARGE            :         3853186
+  TX_UNICAST                 :         3853186
+  TX_VLAN                    :         3853186
+  RX_RSFEC_CW_INC            :       585934778
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667923826
+  RX_TOTAL_PACKETS           :         3853186
+  RX_TOTAL_GOOD_PACKETS      :         3853186
+  RX_TOTAL_BYTES             :     36990585600
+  RX_TOTAL_GOOD_BYTES        :     36990585600
+  RX_PACKET_LARGE            :         3853186
+  RX_UNICAST                 :         3853186
+  RX_VLAN                    :         3853186
+  RX_RSFEC_CW_INC            :       585934777
+Max pending rx frames = 2 out of 1656
+
+$ (ETHERNET_FCS_IMPLEMENTATION=IPP cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000 -f 9596:9596)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T220446_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 9596
+Max packet len (excluding FCS) = 9596
+Insert transmit FCS = Yes
+Verify receive FCS = No
+FCS implementation = IPP
+Press Ctrl-C to stop test at end of next test interval
+
+22:04:58.534
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      6787509        6787504              0              0              0              0              0       678750.8       26118.33
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:05:08.534
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      6980816        6980816              0              0              0              0              0       698081.7       26862.18
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:05:18.534
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      7084872        7084871              0              0              0              0              0       708487.2       27262.59
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667921897
+  TX_TOTAL_PACKETS           :        20853197
+  TX_TOTAL_GOOD_PACKETS      :        20853197
+  TX_TOTAL_BYTES             :    200190691200
+  TX_TOTAL_GOOD_BYTES        :    200190691200
+  TX_PACKET_LARGE            :        20853197
+  TX_UNICAST                 :        20853197
+  TX_VLAN                    :        20853197
+  RX_RSFEC_CW_INC            :       585934661
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667921890
+  RX_TOTAL_PACKETS           :        20853197
+  RX_TOTAL_GOOD_PACKETS      :        20853197
+  RX_TOTAL_BYTES             :    200190691200
+  RX_TOTAL_GOOD_BYTES        :    200190691200
+  RX_PACKET_LARGE            :        20853197
+  RX_UNICAST                 :        20853197
+  RX_VLAN                    :        20853197
+  RX_RSFEC_CW_INC            :       585934660
+Max pending rx frames = 7 out of 1656
+
+1.3. Software checks FCS on reception
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Change MRMAC configuration to disable the MRMAC deleting the FCS on reception:
+$ cmac_ethernet/cmac_configuration ctl_tx_fcs_ins_enable=1 ctl_rx_delete_fcs=0
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Design U200_100G_ether_duplex device 0000:31:00.0 port 0 field ctl_tx_fcs_ins_enable changed from 0 -> 1
+Design U200_100G_ether_duplex device 0000:31:00.0 port 0 field ctl_rx_delete_fcs changed from 1 -> 0
+Design U200_100G_ether_duplex device 0000:31:00.0 port 1 field ctl_tx_fcs_ins_enable changed from 0 -> 1
+Design U200_100G_ether_duplex device 0000:31:00.0 port 1 field ctl_rx_delete_fcs changed from 1 -> 0
+
+Test all implementations with 1518 non-Jumbo packet size:
+$ (ETHERNET_FCS_IMPLEMENTATION=C cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T220805_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 1518
+Max packet len (excluding FCS) = 1518
+Insert transmit FCS = No
+Verify receive FCS = Yes
+FCS implementation = C
+Press Ctrl-C to stop test at end of next test interval
+
+22:08:17.512
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+       193607         193605              0              0              0              0              0        19360.5         119.42
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:08:27.512
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+       193563         193563              0              0              0              0              0        19356.1         119.39
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:08:37.512
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+       193655         193655              0              0              0              0              0        19365.7         119.45
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667941933
+  TX_TOTAL_PACKETS           :          580825
+  TX_TOTAL_GOOD_PACKETS      :          580825
+  TX_TOTAL_BYTES             :       884015650
+  TX_TOTAL_GOOD_BYTES        :       884015650
+  TX_PACKET_1519_1522_BYTES  :          580825
+  TX_UNICAST                 :          580825
+  TX_VLAN                    :          580825
+  RX_RSFEC_CW_INC            :       585935875
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667941918
+  RX_TOTAL_PACKETS           :          580825
+  RX_TOTAL_GOOD_PACKETS      :          580825
+  RX_TOTAL_BYTES             :       884015650
+  RX_TOTAL_GOOD_BYTES        :       884015650
+  RX_PACKET_1519_1522_BYTES  :          580825
+  RX_UNICAST                 :          580825
+  RX_VLAN                    :          580825
+  RX_RSFEC_CW_INC            :       585935874
+Max pending rx frames = 3 out of 1656
+
+$ (ETHERNET_FCS_IMPLEMENTATION=ZLIB cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T220904_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 1518
+Max packet len (excluding FCS) = 1518
+Insert transmit FCS = No
+Verify receive FCS = Yes
+FCS implementation = ZLIB
+Press Ctrl-C to stop test at end of next test interval
+
+22:09:16.646
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      5334782        5334776              0              0              0              0              0       533478.2        3290.49
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:09:26.646
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      5561613        5561617              0              0              0              0              0       556161.1        3430.40
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:09:36.646
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      5652626        5652626              0              0              0              0              0       565262.7        3486.54
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667923175
+  TX_TOTAL_PACKETS           :        16549021
+  TX_TOTAL_GOOD_PACKETS      :        16549021
+  TX_TOTAL_BYTES             :     25187609962
+  TX_TOTAL_GOOD_BYTES        :     25187609962
+  TX_PACKET_1519_1522_BYTES  :        16549021
+  TX_UNICAST                 :        16549021
+  TX_VLAN                    :        16549021
+  RX_RSFEC_CW_INC            :       585934738
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667923244
+  RX_TOTAL_PACKETS           :        16549021
+  RX_TOTAL_GOOD_PACKETS      :        16549021
+  RX_TOTAL_BYTES             :     25187609962
+  RX_TOTAL_GOOD_BYTES        :     25187609962
+  RX_PACKET_1519_1522_BYTES  :        16549021
+  RX_UNICAST                 :        16549021
+  RX_VLAN                    :        16549021
+  RX_RSFEC_CW_INC            :       585934742
+Max pending rx frames = 6 out of 1656
+
+$ (ETHERNET_FCS_IMPLEMENTATION=IPP cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T221005_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 1518
+Max packet len (excluding FCS) = 1518
+Insert transmit FCS = No
+Verify receive FCS = Yes
+FCS implementation = IPP
+Press Ctrl-C to stop test at end of next test interval
+
+22:10:17.894
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+     10467556       10467507              0              0              0              0              0      1046755.6        6456.39
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:10:27.894
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+     10604710       10604710              0              0              0              0              0      1060471.0        6540.98
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:10:37.894
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+     10619932       10619932              0              0              0              0              0      1061993.2        6550.37
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667922733
+  TX_TOTAL_PACKETS           :        31692183
+  TX_TOTAL_GOOD_PACKETS      :        31692183
+  TX_TOTAL_BYTES             :     48235502526
+  TX_TOTAL_GOOD_BYTES        :     48235502526
+  TX_PACKET_1519_1522_BYTES  :        31692183
+  TX_UNICAST                 :        31692183
+  TX_VLAN                    :        31692183
+  RX_RSFEC_CW_INC            :       585934711
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667922717
+  RX_TOTAL_PACKETS           :        31692183
+  RX_TOTAL_GOOD_PACKETS      :        31692183
+  RX_TOTAL_BYTES             :     48235502526
+  RX_TOTAL_GOOD_BYTES        :     48235502526
+  RX_PACKET_1519_1522_BYTES  :        31692183
+  RX_UNICAST                 :        31692183
+  RX_VLAN                    :        31692183
+  RX_RSFEC_CW_INC            :       585934710
+Max pending rx frames = 26 out of 1656
+
+Test all implementations with maximum jumbo packet size 9596:
+
+$ (ETHERNET_FCS_IMPLEMENTATION=C cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000 -f 9596:9596)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T221115_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 9596
+Max packet len (excluding FCS) = 9596
+Insert transmit FCS = No
+Verify receive FCS = Yes
+FCS implementation = C
+Press Ctrl-C to stop test at end of next test interval
+
+22:11:28.105
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+        31050          31048              0              0              0              0              0         3104.4         119.46
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:11:38.105
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+        31061          31061              0              0              0              0              0         3106.2         119.53
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:11:48.104
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+        31087          31087              0              0              0              0              0         3109.1         119.64
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9668015216
+  TX_TOTAL_PACKETS           :           93198
+  TX_TOTAL_GOOD_PACKETS      :           93198
+  TX_TOTAL_BYTES             :       894700800
+  TX_TOTAL_GOOD_BYTES        :       894700800
+  TX_PACKET_LARGE            :           93198
+  TX_UNICAST                 :           93198
+  TX_VLAN                    :           93198
+  RX_RSFEC_CW_INC            :       585940316
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9668015204
+  RX_TOTAL_PACKETS           :           93198
+  RX_TOTAL_GOOD_PACKETS      :           93198
+  RX_TOTAL_BYTES             :       894700800
+  RX_TOTAL_GOOD_BYTES        :       894700800
+  RX_PACKET_LARGE            :           93198
+  RX_UNICAST                 :           93198
+  RX_VLAN                    :           93198
+  RX_RSFEC_CW_INC            :       585940315
+Max pending rx frames = 4 out of 1656
+
+$ (ETHERNET_FCS_IMPLEMENTATION=ZLIB cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000 -f 9596:9596)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T221338_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 9596
+Max packet len (excluding FCS) = 9596
+Insert transmit FCS = No
+Verify receive FCS = Yes
+FCS implementation = ZLIB
+Press Ctrl-C to stop test at end of next test interval
+
+22:13:50.631
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      1294123        1294121              0              0              0              0              0       129411.8        4979.77
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:14:00.631
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      1296113        1296113              0              0              0              0              0       129611.2        4987.44
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:14:10.631
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      1297628        1297628              0              0              0              0              0       129763.3        4993.29
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667925421
+  TX_TOTAL_PACKETS           :         3887864
+  TX_TOTAL_GOOD_PACKETS      :         3887864
+  TX_TOTAL_BYTES             :     37323494400
+  TX_TOTAL_GOOD_BYTES        :     37323494400
+  TX_PACKET_LARGE            :         3887864
+  TX_UNICAST                 :         3887864
+  TX_VLAN                    :         3887864
+  RX_RSFEC_CW_INC            :       585934874
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667925406
+  RX_TOTAL_PACKETS           :         3887864
+  RX_TOTAL_GOOD_PACKETS      :         3887864
+  RX_TOTAL_BYTES             :     37323494400
+  RX_TOTAL_GOOD_BYTES        :     37323494400
+  RX_PACKET_LARGE            :         3887864
+  RX_UNICAST                 :         3887864
+  RX_VLAN                    :         3887864
+  RX_RSFEC_CW_INC            :       585934873
+Max pending rx frames = 7 out of 1656
+
+$ (ETHERNET_FCS_IMPLEMENTATION=IPP cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000 -f 9596:9596)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T221436_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 9596
+Max packet len (excluding FCS) = 9596
+Insert transmit FCS = No
+Verify receive FCS = Yes
+FCS implementation = IPP
+Press Ctrl-C to stop test at end of next test interval
+
+22:14:48.424
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      6052863        6052858              0              0              0              0              0       605286.3       23291.42
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:14:58.424
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      6062467        6062468              0              0              0              0              0       606246.7       23328.37
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:15:08.424
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      6068176        6068175              0              0              0              0              0       606817.5       23350.34
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667924366
+  TX_TOTAL_PACKETS           :        18183506
+  TX_TOTAL_GOOD_PACKETS      :        18183506
+  TX_TOTAL_BYTES             :    174561657600
+  TX_TOTAL_GOOD_BYTES        :    174561657600
+  TX_PACKET_LARGE            :        18183506
+  TX_UNICAST                 :        18183506
+  TX_VLAN                    :        18183506
+  RX_RSFEC_CW_INC            :       585934810
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667924350
+  RX_TOTAL_PACKETS           :        18183506
+  RX_TOTAL_GOOD_PACKETS      :        18183506
+  RX_TOTAL_BYTES             :    174561657600
+  RX_TOTAL_GOOD_BYTES        :    174561657600
+  RX_PACKET_LARGE            :        18183506
+  RX_UNICAST                 :        18183506
+  RX_VLAN                    :        18183506
+  RX_RSFEC_CW_INC            :       585934809
+Max pending rx frames = 8 out of 1656
+
+1.4. Software inserts FCS on transmission and checks FCS on reception
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Change MRMAC configuration to disable the MRMAC inserting FCS on transmission and deleting the FCS on reception:
+$ cmac_ethernet/cmac_configuration ctl_tx_fcs_ins_enable=0 ctl_rx_delete_fcs=0
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Design U200_100G_ether_duplex device 0000:31:00.0 port 0 field ctl_tx_fcs_ins_enable changed from 1 -> 0
+Design U200_100G_ether_duplex device 0000:31:00.0 port 0 field ctl_rx_delete_fcs value unchanged at value 0
+Design U200_100G_ether_duplex device 0000:31:00.0 port 1 field ctl_tx_fcs_ins_enable changed from 1 -> 0
+Design U200_100G_ether_duplex device 0000:31:00.0 port 1 field ctl_rx_delete_fcs value unchanged at value 0
+
+Test all implementations with 1518 non-Jumbo packet size:
+$ (ETHERNET_FCS_IMPLEMENTATION=C cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T221720_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 1518
+Max packet len (excluding FCS) = 1518
+Insert transmit FCS = Yes
+Verify receive FCS = Yes
+FCS implementation = C
+Press Ctrl-C to stop test at end of next test interval
+
+22:17:33.027
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+        97837          97835              0              0              0              0              0         9783.6          60.35
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:17:43.027
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+        97674          97674              0              0              0              0              0         9767.5          60.25
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:17:53.027
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+        97723          97724              0              0              0              0              0         9772.3          60.28
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667985600
+  TX_TOTAL_PACKETS           :          293234
+  TX_TOTAL_GOOD_PACKETS      :          293234
+  TX_TOTAL_BYTES             :       446302148
+  TX_TOTAL_GOOD_BYTES        :       446302148
+  TX_PACKET_1519_1522_BYTES  :          293234
+  TX_UNICAST                 :          293234
+  TX_VLAN                    :          293234
+  RX_RSFEC_CW_INC            :       585938521
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667985584
+  RX_TOTAL_PACKETS           :          293234
+  RX_TOTAL_GOOD_PACKETS      :          293234
+  RX_TOTAL_BYTES             :       446302148
+  RX_TOTAL_GOOD_BYTES        :       446302148
+  RX_PACKET_1519_1522_BYTES  :          293234
+  RX_UNICAST                 :          293234
+  RX_VLAN                    :          293234
+  RX_RSFEC_CW_INC            :       585938521
+Max pending rx frames = 1 out of 1656
+
+$ (ETHERNET_FCS_IMPLEMENTATION=ZLIB cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T221832_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 1518
+Max packet len (excluding FCS) = 1518
+Insert transmit FCS = Yes
+Verify receive FCS = Yes
+FCS implementation = ZLIB
+Press Ctrl-C to stop test at end of next test interval
+
+22:18:44.775
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      3389962        3389960              0              0              0              0              0       338996.1        2090.93
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:18:54.775
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      3450732        3450732              0              0              0              0              0       345073.2        2128.41
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:19:04.775
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      3482268        3482268              0              0              0              0              0       348226.8        2147.86
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667924283
+  TX_TOTAL_PACKETS           :        10322962
+  TX_TOTAL_GOOD_PACKETS      :        10322962
+  TX_TOTAL_BYTES             :     15711548164
+  TX_TOTAL_GOOD_BYTES        :     15711548164
+  TX_PACKET_1519_1522_BYTES  :        10322962
+  TX_UNICAST                 :        10322962
+  TX_VLAN                    :        10322962
+  RX_RSFEC_CW_INC            :       585934805
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667924279
+  RX_TOTAL_PACKETS           :        10322962
+  RX_TOTAL_GOOD_PACKETS      :        10322962
+  RX_TOTAL_BYTES             :     15711548164
+  RX_TOTAL_GOOD_BYTES        :     15711548164
+  RX_PACKET_1519_1522_BYTES  :        10322962
+  RX_UNICAST                 :        10322962
+  RX_VLAN                    :        10322962
+  RX_RSFEC_CW_INC            :       585934805
+Max pending rx frames = 3 out of 1656
+
+$ (ETHERNET_FCS_IMPLEMENTATION=IPP cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T221930_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 1518
+Max packet len (excluding FCS) = 1518
+Insert transmit FCS = Yes
+Verify receive FCS = Yes
+FCS implementation = IPP
+Press Ctrl-C to stop test at end of next test interval
+
+22:19:42.438
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+     10183653       10183648              0              0              0              0              0      1018365.2        6281.28
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:19:52.438
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+     10483780       10483780              0              0              0              0              0      1048378.0        6466.40
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:20:02.438
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+     10562034       10562034              0              0              0              0              0      1056203.4        6514.66
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667922605
+  TX_TOTAL_PACKETS           :        31229467
+  TX_TOTAL_GOOD_PACKETS      :        31229467
+  TX_TOTAL_BYTES             :     47531248774
+  TX_TOTAL_GOOD_BYTES        :     47531248774
+  TX_PACKET_1519_1522_BYTES  :        31229467
+  TX_UNICAST                 :        31229467
+  TX_VLAN                    :        31229467
+  RX_RSFEC_CW_INC            :       585934704
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667922602
+  RX_TOTAL_PACKETS           :        31229467
+  RX_TOTAL_GOOD_PACKETS      :        31229467
+  RX_TOTAL_BYTES             :     47531248774
+  RX_TOTAL_GOOD_BYTES        :     47531248774
+  RX_PACKET_1519_1522_BYTES  :        31229467
+  RX_UNICAST                 :        31229467
+  RX_VLAN                    :        31229467
+  RX_RSFEC_CW_INC            :       585934703
+Max pending rx frames = 9 out of 1656
+
+Test all implementations with 9216 max Jumbo packet size:
+$ (ETHERNET_FCS_IMPLEMENTATION=C cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000 -f 9596:9596)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T222044_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 9596
+Max packet len (excluding FCS) = 9596
+Insert transmit FCS = Yes
+Verify receive FCS = Yes
+FCS implementation = C
+Press Ctrl-C to stop test at end of next test interval
+
+22:20:56.997
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+        15622          15620              0              0              0              0              0         1562.2          60.11
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:21:06.998
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+        15592          15592              0              0              0              0              0         1559.1          59.99
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:21:16.998
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+        15595          15596              0              0              0              0              0         1559.6          60.01
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.001 secs):
+  CYCLE_COUNT                :      9668295406
+  TX_TOTAL_PACKETS           :           46809
+  TX_TOTAL_GOOD_PACKETS      :           46809
+  TX_TOTAL_BYTES             :       449366400
+  TX_TOTAL_GOOD_BYTES        :       449366400
+  TX_PACKET_LARGE            :           46809
+  TX_UNICAST                 :           46809
+  TX_VLAN                    :           46809
+  RX_RSFEC_CW_INC            :       585957297
+
+U200_100G_ether_duplex port 0 statistics (over 30.001 secs):
+  CYCLE_COUNT                :      9668295400
+  RX_TOTAL_PACKETS           :           46809
+  RX_TOTAL_GOOD_PACKETS      :           46809
+  RX_TOTAL_BYTES             :       449366400
+  RX_TOTAL_GOOD_BYTES        :       449366400
+  RX_PACKET_LARGE            :           46809
+  RX_UNICAST                 :           46809
+  RX_VLAN                    :           46809
+  RX_RSFEC_CW_INC            :       585957297
+Max pending rx frames = 1 out of 1656
+
+$ (ETHERNET_FCS_IMPLEMENTATION=ZLIB cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000 -f 9596:9596)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T222143_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 9596
+Max packet len (excluding FCS) = 9596
+Insert transmit FCS = Yes
+Verify receive FCS = Yes
+FCS implementation = ZLIB
+Press Ctrl-C to stop test at end of next test interval
+
+22:21:55.878
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+       690567         690565              0              0              0              0              0        69056.6        2657.30
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:22:05.878
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+       691165         691165              0              0              0              0              0        69116.6        2659.61
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:22:15.878
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+       692264         692265              0              0              0              0              0        69226.4        2663.83
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667929633
+  TX_TOTAL_PACKETS           :         2073996
+  TX_TOTAL_GOOD_PACKETS      :         2073996
+  TX_TOTAL_BYTES             :     19910361600
+  TX_TOTAL_GOOD_BYTES        :     19910361600
+  TX_PACKET_LARGE            :         2073996
+  TX_UNICAST                 :         2073996
+  TX_VLAN                    :         2073996
+  RX_RSFEC_CW_INC            :       585935129
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667929660
+  RX_TOTAL_PACKETS           :         2073996
+  RX_TOTAL_GOOD_PACKETS      :         2073996
+  RX_TOTAL_BYTES             :     19910361600
+  RX_TOTAL_GOOD_BYTES        :     19910361600
+  RX_PACKET_LARGE            :         2073996
+  RX_UNICAST                 :         2073996
+  RX_VLAN                    :         2073996
+  RX_RSFEC_CW_INC            :       585935131
+Max pending rx frames = 2 out of 1656
+
+$ (ETHERNET_FCS_IMPLEMENTATION=IPP cmac_ethernet/cmac_switch_test -n 1:0 -p 1-2 -l -r 50000 -f 9596:9596)
+Opening device 0000:31:00.0 (10ee:903f) with IOMMU group 82
+Enabled bus master for 0000:31:00.0
+Device 0000:31:00.0 design U200_100G_ether_duplex routes updated
+Waiting to link to be ready to receive. Press Ctrl-C to abort.
+Link ready
+Waiting 2 seconds after link came up for switch to accept packets (latched rx_status initial 0x000000D8 last 0x00000003)
+Bit rate on interface to injection switch = 100000 (Mbps)
+Requested bit rate to be generated on each switch port under test = 50000.00 (Mbps)
+Not limiting frame rate, as bit-rate on interface to injection switch doesn't exceed the total across all switch ports under test
+Writing per-port counts to 20261114T222243_per_port_counts_linux.csv
+Using design U200_100G_ether_duplex device 0000:31:00.0 Tx port 1 Rx port 0
+Test interval = 10 (secs)
+Frame debug enabled = No
+Expect CMAC loopback = Yes
+Disable CMAC port statistics = No
+Min packet len (excluding FCS) = 9596
+Max packet len (excluding FCS) = 9596
+Insert transmit FCS = Yes
+Verify receive FCS = Yes
+FCS implementation = IPP
+Press Ctrl-C to stop test at end of next test interval
+
+22:22:55.656
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      4529493        4529489              0              0              0              0              0       452949.2       17429.49
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+22:23:05.656
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      5040088        5040088              0              0              0              0              0       504008.8       19394.26
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+^C
+22:23:15.656
+      Tx Test        Rx Test  Rx Unexpected     Rx Flooded     Rx Bad FCS       Rx Other  missed frames   tx rate (Hz)  per port Mbps
+      5045404        5045404              0              0              0              0              0       504540.4       19414.72
+
+Summary of missed frames : '.' none missed 'S' some missed 'A' all missed
+Source  Destination ports --->
+  port    
+        12
+     1   .
+     2  . 
+Total test intervals with failures = 0
+
+U200_100G_ether_duplex port 1 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667918791
+  TX_TOTAL_PACKETS           :        14614985
+  TX_TOTAL_GOOD_PACKETS      :        14614985
+  TX_TOTAL_BYTES             :    140303856000
+  TX_TOTAL_GOOD_BYTES        :    140303856000
+  TX_PACKET_LARGE            :        14614985
+  TX_UNICAST                 :        14614985
+  TX_VLAN                    :        14614985
+  RX_RSFEC_CW_INC            :       585934472
+
+U200_100G_ether_duplex port 0 statistics (over 30.000 secs):
+  CYCLE_COUNT                :      9667918775
+  RX_TOTAL_PACKETS           :        14614985
+  RX_TOTAL_GOOD_PACKETS      :        14614985
+  RX_TOTAL_BYTES             :    140303856000
+  RX_TOTAL_GOOD_BYTES        :    140303856000
+  RX_PACKET_LARGE            :        14614985
+  RX_UNICAST                 :        14614985
+  RX_VLAN                    :        14614985
+  RX_RSFEC_CW_INC            :       585934471
+Max pending rx frames = 6 out of 1656
