@@ -303,3 +303,98 @@ Master switch ports:
 
 Switch control registers at offset 0x12000.
 
+
+8. Changes in PCIe Revision 02
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This is changing to using the "Versal Adaptive SoC GT Wizard Subsystem" in preparation for trying to enable ANLT support.
+An example project for the MRMAC using the "Versal Adaptive SoC GT Wizard Subsystem" was used to determine how to modify the block design,
+in the absence of block automation support.
+
+On the VD100_10G_ether_dual block design:
+1. On the mrmac_0 IP:
+   a. Untick "Use Legacy GT Wizard in Example Design". That defaulted other configuration settings which needed to be re-set as below.
+   b. Change "MRMAC Configuration Preset" to "Start from scratch".
+   c. Change "MRMAC Data Rate to "Mixed/Custom".
+   d. Set MAC Port0..1 as:
+      - Data Rate: 10GE
+      - AXI Datapath Interface: Independent 32b Non-Segmented
+      - Other options unticked
+   e. Set MAC Port2..3 as Data Rate "N/U".
+   f. Set "GT RefClk" to 156.25 MHz
+2. Add "Versal Adaptive SoC Transeivers Wizard Subsystem" IP. Configure the IP:
+   a. Change "Number of Interfaces" to 2.
+   a. For both Interfaces 0 and 1:
+      - Change configuration from Auto to Manual, since are not propagating the configuration from block automation.
+      - Leave "GT Direction" as Duplex.
+      - Set "Transceiver Configuration Preset" to "GTYP: Ethernet 10Gb/s RAW"
+      - Set Number of Lanes to 1
+      - Open the Transceiver Configs Interface 0/1 settings and make the following changes to bring the settings in line
+        with those from the original project where block automation was used to configure the "Versal Adaptive SoC GT Wizard":
+        - For the "PLL Type" use LCPLL for channel 0 and RPLL for channel 1
+          The reason is to allow the PLLs for the channels to be reset independently. See "Use case 2: 2 IPs using the same Dual"
+          in 000036300 - Versal GTY/GTYP - some multi IP use cases and their recommended reset sequence
+          https://adaptivesupport.amd.com/s/article/000036300?language=en_US
+        - Change the "TXOUTCLK frequency (MHz)" from 322.266 to 644.531
+          The design expects a 644.531 Tx clock, and a GTBUF is used to output both 644.531 and 322.266 clocks for the MRMAC.
+        - Change the "RXOUTCLK frequency (MHz)" from 322.255 to 644.531
+          The design expects a 644.531 Tx clock, and a GTBUF is used to output both 644.531 and 322.266 clocks for the MRMAC.
+        - Change the "PPM offset between receiver and transmitter" from 0 to 200
+          This matches 10G Ethernet having a +/-100ppm clock tolerance.
+          See https://www.ieee802.org/3/ba/public/may08/folkens_01_0508.pdf
+      - Under Quad Interface Mapping:
+          - Change "Number of Target Interfaces" from 1 to 2.
+          - Set Interface 0 as:
+            - Duplex
+            - 1 lane
+            - Select TX0 and RX0
+            - TX Master Clock Source: TX0
+            - RX Master Clock Source: RX0
+          - Set Interface 0 as:
+            - Duplex
+            - 1 lane
+            - Select TX1 and RX1
+            - TX Master Clock Source: TX1
+            - RX Master Clock Source: RX1
+      - Tick "Enable Register Access"
+        Will need register access to control ANLT, so for this test configuring register access.
+      - Set "Register Access Mode" as AXI Lite
+3. Connections to gtwiz_versal_0
+   a. Connect QUAD0_GTREFCLK0 and QUAD0_GTREFCLK1 to the util_ds_buf_0 IBUF_OUT, which is the reference clock.
+   b. Connect gtwiz_freerun_clk to s_axi_aclk, since this clock is used for the AXI lite register interface.
+      The apb3clk_quad port is no longer used, and can be removed from the block diagram.
+   c. Connect the following input clocks on gtwiz_versal_0 to the corresponding clock on the existing gt_quad_base:
+      - QUAD0_TX0_usrclk -> ch0_txusrclk
+      - QUAD0_TX1_usrclk -> ch1_txusrclk
+      - QUAD0_RX0_usrclk -> ch0_rxusrclk
+      - QUAD0_RX1_usrclk -> ch1_rxusrclk
+   d. Make Quad0_AXI_LITE into an interface port.
+      On the top level diagram use block automation to assign addresses 0x4_0000 to 0x7_FFFF to it.
+      The PCIe bar needs to increase to 512K.
+   e. Connect the SFP_serial port to the Quad0_GT_Serial interface.
+   f. Connect the QUAD0_s_axi_lite_resetn input to the s_axi_aresetn port.
+   g. Connect the following output clocks on gtwiz_versal_0 to the input clock on Utility Buffers:
+      - QUAD0_TX0_outclk -> mbufg_gt_0
+      - QUAD0_TX1_outclk -> mbufg_gt_0_1
+      - QUAD0_RX0_outclk -> mbufg_gt_1
+      - QUAD0_RX1_outclk -> mbufg_gt_1_1
+   h. Connect the following clr out signals on gtwiz_versal_0 to the MBUFG_GT_CLR on Utility Buffers:
+      - INTF0_TX_clr_out -> mbufg_gt_0
+      - INTF1_TX_clr_out -> mbufg_gt_0_1
+      - INTF0_RX_clr_out -> mbufg_gt_1
+      - INTF1_RX_clr_out -> mbufg_gt_1_1
+   i. Connect the following clrb_leaf_out on gtwiz_versal_0 to the MBUFG_GT_CLR on Utility Buffers:
+      - INTF0_TX_clrb_leaf_out -> mbufg_gt_0
+      - INTF1_TX_clrb_leaf_out -> mbufg_gt_0_1
+      - INTF0_RX_clrb_leaf_out -> mbufg_gt_1
+      - INTF1_RX_clrb_leaf_out -> mbufg_gt_1_1
+   j. Connect SERDES data paths:
+      - MRMAC tx_serdes_data0 -> gtwiz_versal_0 INTF0_TX0_ch_txdata
+      - MRMAC tx_serdes_data1 -> gtwiz_versal_0 INTF1_TX0_ch_txdata
+      - gtwiz_versal_0 INTF0_RX0_ch_rxdata -> MRMAC rx_serdes_data0
+      - gtwiz_versal_0 INTF1_RX0_ch_rxdata -> MRMAC rx_serdes_data1
+
+      Used inline concat / slices to handle the different widths (80 bits at MRMAC and 128 bits at GTY quad),
+      to remove critical warnings about connecting different widths.
+      The GTY quad is configured as 80-bits raw.
+
