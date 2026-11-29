@@ -1,8 +1,11 @@
-# The IO standard and pad was taken from https://github.com/TiferKing/as02mc04_hack/blob/main/as02mc04/1.0/part0_pins.xml
+# The pad was taken from https://github.com/TiferKing/as02mc04_hack/blob/main/as02mc04/1.0/part0_pins.xml
 # Enabled a pull-up since done for a different design.
+#
+# The file referenced above had the IOSTANDARD as LVCMOS18, but using the SYSMON showed
+# BANK86 has a VCCO of 3.3V, so changed to LVCMOS33 
 set_false_path -from [get_ports PCI_PERSTN]
 set_property PULLUP true [get_ports PCI_PERSTN]
-set_property IOSTANDARD LVCMOS18 [get_ports PCI_PERSTN]
+set_property IOSTANDARD LVCMOS33 [get_ports PCI_PERSTN]
 set_property PACKAGE_PIN A9 [get_ports {PCI_PERSTN}]
 
 # Pins taken from https://github.com/TiferKing/as02mc04_hack/blob/main/as02mc04/1.0/part0_pins.xml
