@@ -64,6 +64,16 @@ entity mii_axi4_stream_wrapper_tx_rx is
 end mii_axi4_stream_wrapper_tx_rx;
 
 architecture Behavioral of mii_axi4_stream_wrapper_tx_rx is
+    -- Prevent synthesis from merging the axi4_stream_to_mii and mii_to_axi4_stream modules.
+    -- This is so that the post-synthesis or post-implementation simulation see the same ports on the module
+    -- in the waveform viewer as with behavioral simulation.
+    --
+    -- Without this mii_c was shown as only bit 0 in the waveform viewer for
+    -- post-synthesis or post-implementation simulation.
+    -- (the test bench still passed with the synthesis optimisation which merged the modules).
+    attribute DONT_TOUCH : string;
+    attribute DONT_TOUCH of axi4_to_mii: label is "TRUE";
+    attribute DONT_TOUCH of mii_to_axi4: label is "TRUE";
 
     signal mii_d : STD_LOGIC_VECTOR ((TDATA_NUM_BYTES * 8) - 1 downto 0);
     signal mii_c : STD_LOGIC_VECTOR (TDATA_NUM_BYTES - 1 downto 0);
