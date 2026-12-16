@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config>
+   <wave_state>
+   </wave_state>
+   <db_ref_list>
+      <db_ref path="mii_axi4_stream_adapter_tb_behav.wdb" id="1">
+         <top_modules>
+            <top_module name="glbl" />
+            <top_module name="mii_axi4_stream_adapter_tb" />
+            <top_module name="vcomponents" />
+         </top_modules>
+      </db_ref>
+   </db_ref_list>
+   <zoom_setting>
+      <ZoomStartTime time="227.925 ns"></ZoomStartTime>
+      <ZoomEndTime time="286.576 ns"></ZoomEndTime>
+      <Cursor1Time time="276.800 ns"></Cursor1Time>
+   </zoom_setting>
+   <column_width_setting>
+      <NameColumnWidth column_width="287"></NameColumnWidth>
+      <ValueColumnWidth column_width="137"></ValueColumnWidth>
+   </column_width_setting>
+   <WVObjectSize size="29" />
+   <wvobject type="other" fp_name="/mii_axi4_stream_adapter_tb/stop_the_clock">
+      <obj_property name="ElementShortName">stop_the_clock</obj_property>
+      <obj_property name="ObjectShortName">stop_the_clock</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/mii_axi4_stream_adapter_tb/clock">
+      <obj_property name="ElementShortName">clock</obj_property>
+      <obj_property name="ObjectShortName">clock</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/mii_axi4_stream_adapter_tb/nreset">
+      <obj_property name="ElementShortName">nreset</obj_property>
+      <obj_property name="ObjectShortName">nreset</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/mii_axi4_stream_adapter_tb/s_tdata">
+      <obj_property name="ElementShortName">s_tdata[31:0]</obj_property>
+      <obj_property name="ObjectShortName">s_tdata[31:0]</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/mii_axi4_stream_adapter_tb/s_tlast">
+      <obj_property name="ElementShortName">s_tlast</obj_property>
+      <obj_property name="ObjectShortName">s_tlast</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/mii_axi4_stream_adapter_tb/s_tready">
+      <obj_property name="ElementShortName">s_tready</obj_property>
+      <obj_property name="ObjectShortName">s_tready</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/mii_axi4_stream_adapter_tb/s_tvalid">
+      <obj_property name="ElementShortName">s_tvalid</obj_property>
+      <obj_property name="ObjectShortName">s_tvalid</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/mii_axi4_stream_adapter_tb/s_tkeep">
+      <obj_property name="ElementShortName">s_tkeep[3:0]</obj_property>
+      <obj_property name="ObjectShortName">s_tkeep[3:0]</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/mii_axi4_stream_adapter_tb/m_tdata">
+      <obj_property name="ElementShortName">m_tdata[31:0]</obj_property>
+      <obj_property name="ObjectShortName">m_tdata[31:0]</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/mii_axi4_stream_adapter_tb/m_tlast">
+      <obj_property name="ElementShortName">m_tlast</obj_property>
+      <obj_property name="ObjectShortName">m_tlast</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/mii_axi4_stream_adapter_tb/m_tready">
+      <obj_property name="ElementShortName">m_tready</obj_property>
+      <obj_property name="ObjectShortName">m_tready</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/mii_axi4_stream_adapter_tb/m_tvalid">
+      <obj_property name="ElementShortName">m_tvalid</obj_property>
+      <obj_property name="ObjectShortName">m_tvalid</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/mii_axi4_stream_adapter_tb/m_tkeep">
+      <obj_property name="ElementShortName">m_tkeep[3:0]</obj_property>
+      <obj_property name="ObjectShortName">m_tkeep[3:0]</obj_property>
+   </wvobject>
+   <wvobject type="other" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/axi4_to_mii/tx_state">
+      <obj_property name="ElementShortName">tx_state</obj_property>
+      <obj_property name="ObjectShortName">tx_state</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/tx_fifo/m_axis_tvalid">
+      <obj_property name="ElementShortName">m_axis_tvalid</obj_property>
+      <obj_property name="ObjectShortName">m_axis_tvalid</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/tx_fifo/m_axis_tready">
+      <obj_property name="ElementShortName">m_axis_tready</obj_property>
+      <obj_property name="ObjectShortName">m_axis_tready</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/tx_fifo/m_axis_tdata">
+      <obj_property name="ElementShortName">m_axis_tdata[31:0]</obj_property>
+      <obj_property name="ObjectShortName">m_axis_tdata[31:0]</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/tx_fifo/m_axis_tstrb">
+      <obj_property name="ElementShortName">m_axis_tstrb[3:0]</obj_property>
+      <obj_property name="ObjectShortName">m_axis_tstrb[3:0]</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/tx_fifo/m_axis_tkeep">
+      <obj_property name="ElementShortName">m_axis_tkeep[3:0]</obj_property>
+      <obj_property name="ObjectShortName">m_axis_tkeep[3:0]</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/tx_fifo/m_axis_tlast">
+      <obj_property name="ElementShortName">m_axis_tlast</obj_property>
+      <obj_property name="ObjectShortName">m_axis_tlast</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/mii_d">
+      <obj_property name="ElementShortName">mii_d[31:0]</obj_property>
+      <obj_property name="ObjectShortName">mii_d[31:0]</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/mii_c">
+      <obj_property name="ElementShortName">mii_c[3:0]</obj_property>
+      <obj_property name="ObjectShortName">mii_c[3:0]</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/glbl/GSR">
+      <obj_property name="ElementShortName">GSR</obj_property>
+      <obj_property name="ObjectShortName">GSR</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/tx_fifo/axis_pkt_cnt">
+      <obj_property name="ElementShortName">axis_pkt_cnt[31:0]</obj_property>
+      <obj_property name="ObjectShortName">axis_pkt_cnt[31:0]</obj_property>
+   </wvobject>
+   <wvobject type="other" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/mii_to_axi4/rx_state">
+      <obj_property name="ElementShortName">rx_state</obj_property>
+      <obj_property name="ObjectShortName">rx_state</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/mii_to_axi4/m_tdata">
+      <obj_property name="ElementShortName">m_tdata[31:0]</obj_property>
+      <obj_property name="ObjectShortName">m_tdata[31:0]</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/mii_to_axi4/m_tlast">
+      <obj_property name="ElementShortName">m_tlast</obj_property>
+      <obj_property name="ObjectShortName">m_tlast</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/mii_to_axi4/m_tvalid">
+      <obj_property name="ElementShortName">m_tvalid</obj_property>
+      <obj_property name="ObjectShortName">m_tvalid</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/mii_to_axi4/m_tkeep">
+      <obj_property name="ElementShortName">m_tkeep[3:0]</obj_property>
+      <obj_property name="ObjectShortName">m_tkeep[3:0]</obj_property>
+   </wvobject>
+</wave_config>
