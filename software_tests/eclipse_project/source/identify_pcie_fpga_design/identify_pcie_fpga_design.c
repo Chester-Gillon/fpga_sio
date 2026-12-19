@@ -75,7 +75,8 @@ const char *const fpga_design_names[FPGA_DESIGN_ARRAY_SIZE] =
     [FPGA_DESIGN_XCKU5P_SINGLE_QSFP_DMA_DDR4] = "XCKU5P_SINGLE_QSFP_dma_ddr4",
     [FPGA_DESIGN_U200_DMA_DDR4] = "U200_dma_ddr4",
     [FPGA_DESIGN_U200_SLR_IDS] = "U200_slr_ids",
-    [FPGA_DESIGN_XCKU5P_SINGLE_QSFP_PLX_ENUM] = "XCKU5P_SINGLE_QSFP_PLX_enum"
+    [FPGA_DESIGN_XCKU5P_SINGLE_QSFP_PLX_ENUM] = "XCKU5P_SINGLE_QSFP_PLX_enum",
+    [FPGA_DESIGN_AS02MC04_10G_ETHER] = "AS02MC04_10G_ether"
 };
 
 
@@ -481,6 +482,14 @@ static const vfio_pci_device_identity_filter_t fpga_design_pci_filters[FPGA_DESI
         .device_id = 0x9056,
         .subsystem_vendor_id = 0x10b5,
         .subsystem_device_id = 0x3198,
+        .dma_capability = VFIO_DEVICE_DMA_CAPABILITY_A64
+    },
+    [FPGA_DESIGN_AS02MC04_10G_ETHER] =
+    {
+        .vendor_id = FPGA_SIO_VENDOR_ID,
+        .device_id = VFIO_PCI_DEVICE_FILTER_ANY,
+        .subsystem_vendor_id = FPGA_SIO_SUBVENDOR_ID,
+        .subsystem_device_id = FPGA_SIO_SUBDEVICE_ID_AS02MC04_10G_ETHER,
         .dma_capability = VFIO_DEVICE_DMA_CAPABILITY_A64
     }
 };
@@ -2029,6 +2038,53 @@ void identify_pcie_fpga_designs (fpga_designs_t *const designs)
                                 map_vfio_registers_block (vfio_device, candidate_design->dma_bridge_bar,
                                         dma_control_base_offset, dma_control_frame_size);
                         design_identified = dma_control_mapped_registers != NULL;
+                    }
+                    break;
+
+                case FPGA_DESIGN_AS02MC04_10G_ETHER:
+                    {
+                        const uint32_t peripherals_bar_index = 0;
+                        const uint32_t dma_bridge_bar_index = 2;
+                        const size_t xxv_base_offsets[]      = {0x00000, 0x10000};
+                        const size_t xxv_frame_size          = 0x10000;
+                        const size_t gpio_base_offsets[]     = {0x20000, 0x22000};
+                        const size_t gpio_frame_size         = 0x01000;
+                        const size_t iic_base_offsets[]      = {0x21000, 0x23000};
+                        const size_t iic_frame_size          = 0x01000;
+                        const size_t user_access_base_offset = 0x24000;
+                        const size_t user_access_frame_size  = 0x01000;
+                        const size_t axi_switch_base_offset  = 0x25000;
+                        const size_t axi_switch_frame_size   = 0x01000;
+
+                        candidate_design->user_access =
+                                map_vfio_registers_block (vfio_device, peripherals_bar_index,
+                                        user_access_base_offset, user_access_frame_size);
+
+                        candidate_design->axi_switch_regs =
+                                map_vfio_registers_block (vfio_device, peripherals_bar_index,
+                                        axi_switch_base_offset, axi_switch_frame_size);
+                        candidate_design->axi_switch_num_master_ports = 4;
+                        candidate_design->axi_switch_num_slave_ports = 4;
+
+                        candidate_design->num_xxv_ports = 2;
+                        for (uint32_t port_index = 0; port_index < candidate_design->num_xxv_ports; port_index++)
+                        {
+                            candidate_design->xxv_ports[port_index].xxv_control_status_statistics_regs =
+                                    map_vfio_registers_block (vfio_device, peripherals_bar_index,
+                                            xxv_base_offsets[port_index], xxv_frame_size);
+                            candidate_design->xxv_ports[port_index].sfp_iic_regs =
+                                    map_vfio_registers_block (vfio_device, peripherals_bar_index,
+                                            iic_base_offsets[port_index], iic_frame_size);
+                            candidate_design->xxv_ports[port_index].sfp_gpio_input =
+                                    map_vfio_registers_block (vfio_device, peripherals_bar_index,
+                                            gpio_base_offsets[port_index], gpio_frame_size);
+                        }
+
+                        candidate_design->dma_bridge_present = true;
+                        candidate_design->dma_bridge_bar = dma_bridge_bar_index;
+                        candidate_design->dma_bridge_memory_size_bytes = 0; /* DMA bridge configured for "AXI Stream" */
+
+                        design_identified = true;
                     }
                     break;
 

@@ -10,6 +10,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 /* The status for an I2C transfer */
 typedef enum
@@ -23,7 +24,9 @@ typedef enum
     /* A transfer failed due to no acknowledgement from the address slave */
     IIC_TRANSFER_STATUS_NO_ACK,
     /* A transfer failed when arbitration for the bus was lost */
-    IIC_TRANSFER_STATUS_ARBITRATION_LOST
+    IIC_TRANSFER_STATUS_ARBITRATION_LOST,
+
+    IIC_TRANSFER_STATUS_ARRAY_SIZE
 } iic_transfer_status_t;
 
 /* The options for an I2C transfer which indicates how the transfer will terminated */
@@ -44,6 +47,9 @@ typedef struct
      * and therefore busy. */
     bool bus_claimed;
 } iic_controller_context_t;
+
+
+extern const char *const iic_transfer_status_names[IIC_TRANSFER_STATUS_ARRAY_SIZE];
 
 
 iic_transfer_status_t iic_initialise_controller (iic_controller_context_t *const controller, uint8_t *const iic_regs);

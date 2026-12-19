@@ -347,6 +347,15 @@ typedef enum
      *    to the design to try accessing under Windows. */
     FPGA_DESIGN_XCKU5P_SINGLE_QSFP_PLX_ENUM,
 
+    /* fpga_tests/AS02MC04_10G_ether which uses the DMA/Bridge Subsystem to:
+      * a. XDMA access to two AXI4 streams connected to 10 GbE ports in 10G/25G Ethernet Subsystem configured as PCS/PMA mode.
+      * b. Access control / status / statistics registers for the 10G/25G Ethernet Subsystem.
+      * c. Access GPIO inputs for SFP discrete inputs.
+      * d. Access IIC for SFP modules.
+      * e. Contain a AXI peripheral to read the user access timestamp.
+      * f. AXI4-Stream Switch with register based routing to connect between the XDMA and 10G/25G Ethernet Subsystem ports. */
+    FPGA_DESIGN_AS02MC04_10G_ETHER,
+
     FPGA_DESIGN_ARRAY_SIZE
 } fpga_design_id_t;
 
@@ -407,6 +416,25 @@ typedef struct
      * 50G ports, the used port numbers will be 0 and 2, since each 50G port uses the data path resources for two ports. */
     bool used_ports[NUM_MRMAC_PORTS];
 } mrmac_block_definition_t;
+
+
+/* Defines one 10G/25G Ethernet Subsystem port.
+ * The Ethernet packet data is assumed to be transfered by the DMA/Bridge Subsystem.
+ *
+ * Where "xxv" is the term used in PG210 and the prefix for the generated IP.
+ *
+ * While the IIC and GPIO for SFP management are not part of the 10G/25G Ethernet Subsystem, they are included in the structure
+ * to group the registers for one port. */
+#define MAX_XXV_PORTS_PER_DESIGN 2
+typedef struct
+{
+    /* When non-NULL the base of the mapped AXI4-lite registers for the control, status and statistics of the XXV */
+    uint8_t *xxv_control_status_statistics_regs;
+    /* When non-NULL the base of the mapped Xilinx IIC registers for the SFP module on the port */
+    uint8_t *sfp_iic_regs;
+    /* When non-NULL used to read the SFP discrete signals */
+    uint8_t *sfp_gpio_input;
+} xxv_port_definition_t;
 
 
 /* The maximum number of SLRs in a device */
@@ -487,6 +515,10 @@ typedef struct
     uint32_t num_ultrascale_dna_regs;
     /* Defines if a MRMAC block is present in the design */
     mrmac_block_definition_t mrmac;
+    /* The number of XXV ports in the design */
+    uint32_t num_xxv_ports;
+    /* Defines the XXV ports in the design. The number of valid entries is given by num_xxv_ports */
+    xxv_port_definition_t xxv_ports[MAX_XXV_PORTS_PER_DESIGN];
     /* For FPGA_DESIGN_LITEFURY_PROJECT0 or FPGA_DESIGN_NITEFURY_PROJECT0 gives the version of the board design */
     uint32_t board_version;
 } fpga_design_t;

@@ -18,6 +18,17 @@
 #include "xilinx_axi_iic_transfers.h"
 
 
+/* Names of the iic_transfer_status_t enumerations */
+const char *const iic_transfer_status_names[IIC_TRANSFER_STATUS_ARRAY_SIZE] =
+{
+    [IIC_TRANSFER_STATUS_SUCCESS] = "success",
+    [IIC_TRANSFER_STATUS_BUS_BUSY] = "bus busy",
+    [IIC_TRANSFER_STATUS_BUS_IDLE] = "bus idle",
+    [IIC_TRANSFER_STATUS_NO_ACK] = "no ack",
+    [IIC_TRANSFER_STATUS_ARBITRATION_LOST] "arbitration lost",
+};
+
+
 /**
  * @brief Initialise the IIC controller, which will be used in "Standard Mode".
  * @param[out] controller The initialised controller context

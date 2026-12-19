@@ -5,8 +5,8 @@
  * @brief Perform a loopback test of packets on a CMAC
  * @details
  *  The loopback may be provided either:
- *  a. Either externally on the CMACC ports.
- *  b. Internally by using cmam_configuration to set gt_loopback, which enables Near End PMA loopback in the transceivers.
+ *  a. Either externally on the CMAC ports.
+ *  b. Internally by using cmac_configuration to set gt_loopback, which enables Near End PMA loopback in the transceivers.
  *
  *  The loopback is a functional test, which tests all packets sizes from the minimum to maximum configured in the CMAC,
  *  incrementing one byte at a time. This checks the AXI stream tlast end-of-packet handling is as expected.

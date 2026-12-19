@@ -14,6 +14,7 @@
 #include "qdma_transfers.h"
 #include "mrmac_register_access.h"
 #include "cmac_register_access.h"
+#include "xxv_register_access.h"
 
 #include <stdlib.h>
 #include <stddef.h>
@@ -316,6 +317,10 @@ int main (int argc, char *argv[])
         if (design->mrmac.regs != NULL)
         {
             display_mrmac_ports (design);
+        }
+        if (design->num_xxv_ports > 0)
+        {
+            display_xxv_ports (design);
         }
     }
 

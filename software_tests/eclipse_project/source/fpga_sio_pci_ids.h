@@ -332,4 +332,14 @@
  * b. Access registers used to read the UltraScale DNA for all SLRs */
 #define FPGA_SIO_SUBDEVICE_ID_U200_SLR_IDS 0x0030
 
+
+/* The FPGA which uses the DMA/Bridge Subsystem to:
+ * a. XDMA access to two AXI4 streams connected to 10 GbE ports in 10G/25G Ethernet Subsystem configured as PCS/PMA mode.
+ * b. Access control / status / statistics registers for the 10G/25G Ethernet Subsystem.
+ * c. Access GPIO inputs for SFP discrete inputs.
+ * d. Access IIC for SFP modules.
+ * e. Contain a AXI peripheral to read the user access timestamp.
+ * f. AXI4-Stream Switch with register based routing to connect between the XDMA and 10G/25G Ethernet Subsystem ports. */
+#define FPGA_SIO_SUBDEVICE_ID_AS02MC04_10G_ETHER 0x0031
+
 #endif /* SOURCE_FPGA_SIO_PCI_IDS_H_ */

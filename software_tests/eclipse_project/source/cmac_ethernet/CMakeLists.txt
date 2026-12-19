@@ -14,8 +14,8 @@
 #   #define STAT_RX_PACKET_128_255_BYTES_MSB_OFFSET 0x063C
 #
 # This generated file has "// Disc" placeholder comments, instead of description of the fields.
-# Found /opt/Xilinx/2025.1/Vivado/data/ip/xilinx/xxv_ethernet_v5_0/component.xml in the Vivado installation which appears
-# to be used in the generation of the include files. Where the XML does contain descriptive text.
+# Searching /opt/Xilinx/2025.1/Vivado/data/ip/xilinx/cmac_usplus_v3_1 in the Vivado install can't seem to find any more
+# descriptive text for the registers.
 
 project (cmac_ethernet C)
 
