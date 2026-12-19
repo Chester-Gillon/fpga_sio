@@ -8,10 +8,11 @@ to be able to use the included Vivado license.
 2. For the "10G/25G Ethernet Subsystem" block:
    a. For the configuration:
       - General:
-        - Select Core: "Ethernet PCS/PMA 64-bit"
+        - Select Core: "Ethernet PCS/PMA 32-bit" 
           This is mode included with the Vivado licence.
-          64-bit was chosen since while requires more logic for the AXI4 stream <-> MII conversion, is the only width supported for 25G,
-          as a future variant project.
+          Initially "Ethernet PCS/PMA 64-bit" was chosen since while requires more logic for the AXI4 stream <-> MII conversion,
+          is the only width supported for 25G, as a future variant project.
+          When found complicated writing the axi4_stream_to_mii and mii_to_axi4_stream modules changed to "Ethernet PCS/PMA 32-bit"
         - Speed: "10.3125G"
         - Runtime Switchable mode: Unticked
         - Num of core: 2. Since the AS02MC04 has dual SFP28 connectors
@@ -53,6 +54,24 @@ to be able to use the included Vivado license.
       - Connect s_axi_aclk_* and s_axi_aresetn_* to XMDA. In PCS/PMA mode these are only used for register access.
       - Tie pm_tick_* to zero, since will use register access to control statistic register sampling.
       - Connect stat_rx_status_* via inverters to LEDs, which should indicate when the receive link is "up".
+   c. For the data path connections created a data_and_sfp_control diagram, which an instance for each port:
+      - Includes GPIO for SFP discrete inputs
+      - Includes IIC for SFP I2C connections
+      - Transmit data path is:
+        - AXI Stream FIFO of 512 by 32 bytes, to convert from XMDA 125 MHz to MII Tx 312.5 MHz clock domain
+        - AXI Stream Data Width Converter from 32 to 4 bytes
+        - AXI Stream FIFO set to packet mode of 8192 by 4 bytes
+        - axi4_stream_to_mii VHDL module to transmit an Ethernet frame using the payload from a AXI4 stream.
+          The AXI4 stream must contain the FCS, since axi4_stream_to_mii for simplicity doesn't insert the FCS.
+      - Receive data path is:
+        - mii_to_axi4_stream VHDL module to output a AXI4 stream packet with the payload of the received Ethernet frame.
+          The AXI4 stream contains the FCS, since mii_to_axi4_stream for simplicity doesn't check and remove the FCS.
+        - AXI Stream FIFO of 16384 by 4 bytes
+        - AXI Stream Data Width Converter from 4 to 32 bytes
+        - AXI Stream FIFO of 512 by 32 bytes, to convert from MII Rx 312.5 MHz to XDMA 125 MHz clock domain.
+
+      The design uses 36% of block RAM and 0% of Ultra RAM, so should be able to increase the FIFOs for Ethernet packets
+      if required.
 
 3. The XDMA memory mapped peripherals are:
    a.      0x0-  0xFFFF : 10G/25G Ethernet Subsystem registers for SFP1
@@ -69,7 +88,7 @@ to be able to use the included Vivado license.
    e. 0x2_2000-0x2_2FFF : GPIO for SFP2 discrete inputs
    f. 0x2_3000-0x2_3FFF : IIC for SFP2
    g. 0x2_4000-0x2_4FFF : GPIO input for user access timestamp
-   h. 0x2_4000-0x2_4FFF : AXI stream switch registers. Done to match VD100_10G_ether_dual.
+   h. 0x2_5000-0x2_5FFF : AXI stream switch registers. Done to match VD100_10G_ether_dual.
       Slave switch ports:
       0: XDMA H2C_0
       1: XDMA H2C_1
