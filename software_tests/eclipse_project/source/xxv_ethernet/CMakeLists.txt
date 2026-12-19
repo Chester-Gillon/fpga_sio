@@ -27,3 +27,7 @@ target_link_libraries (xxv_configuration xxv_register_access ethernet_fcs identi
 add_executable (xxv_loopback_test "xxv_loopback_test.c")
 target_link_libraries (xxv_loopback_test xxv_register_access ethernet_fcs xilinx_axi_stream_switch_configure xilinx_axi_stream_switch
                        identify_pcie_fpga_design xilinx_dma_bridge_transfers transfer_timing vfio_access)
+
+add_executable (xxv_switch_test "xxv_switch_test.c")
+target_link_libraries (xxv_switch_test xxv_register_access ethernet_fcs xilinx_axi_stream_switch_configure xilinx_axi_stream_switch
+                       identify_pcie_fpga_design xilinx_dma_bridge_transfers transfer_timing vfio_access m pthread)
