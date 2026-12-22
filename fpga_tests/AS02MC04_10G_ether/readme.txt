@@ -101,3 +101,15 @@ to be able to use the included Vivado license.
       2: XDMA C2H_0
       3: XDMA C2H_1
 
+4. Added System ILAs to monitor the MII transmit and receive paths on both ports, in order to check what happens on the
+   interfaces, including under possible link error conditions. ILA setup is:
+   - Sample Data Depth: 16384
+     Gives up to 64K bytes for packet data, although will also capture the framing so the actual captured payload bytes will be less.
+   - Same number of comparators for all probe ports.
+   - Selected 8 comparators, for say a comparator for each control and data lanes
+   - Enable Capture Control
+   - Enable Advanced Trigger
+
+   When initially added the system ILAs timing wasn't met.
+   Changing the implementation strategy from "Vivado Implementation Defaults" to Performance_RefinePlacement" allowed timing to be met.
+
