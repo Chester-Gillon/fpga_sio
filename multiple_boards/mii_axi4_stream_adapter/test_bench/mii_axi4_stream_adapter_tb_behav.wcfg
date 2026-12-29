@@ -12,15 +12,15 @@
       </db_ref>
    </db_ref_list>
    <zoom_setting>
-      <ZoomStartTime time="227.925 ns"></ZoomStartTime>
-      <ZoomEndTime time="286.576 ns"></ZoomEndTime>
-      <Cursor1Time time="276.800 ns"></Cursor1Time>
+      <ZoomStartTime time="509.358 ns"></ZoomStartTime>
+      <ZoomEndTime time="568.209 ns"></ZoomEndTime>
+      <Cursor1Time time="558.400 ns"></Cursor1Time>
    </zoom_setting>
    <column_width_setting>
       <NameColumnWidth column_width="287"></NameColumnWidth>
-      <ValueColumnWidth column_width="137"></ValueColumnWidth>
+      <ValueColumnWidth column_width="133"></ValueColumnWidth>
    </column_width_setting>
-   <WVObjectSize size="29" />
+   <WVObjectSize size="33" />
    <wvobject type="other" fp_name="/mii_axi4_stream_adapter_tb/stop_the_clock">
       <obj_property name="ElementShortName">stop_the_clock</obj_property>
       <obj_property name="ObjectShortName">stop_the_clock</obj_property>
@@ -136,5 +136,21 @@
    <wvobject type="array" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/mii_to_axi4/m_tkeep">
       <obj_property name="ElementShortName">m_tkeep[3:0]</obj_property>
       <obj_property name="ObjectShortName">m_tkeep[3:0]</obj_property>
+   </wvobject>
+   <wvobject type="other" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/min_ipg">
+      <obj_property name="ElementShortName">min_ipg</obj_property>
+      <obj_property name="ObjectShortName">min_ipg</obj_property>
+   </wvobject>
+   <wvobject type="other" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/current_ipg">
+      <obj_property name="ElementShortName">current_ipg</obj_property>
+      <obj_property name="ObjectShortName">current_ipg</obj_property>
+   </wvobject>
+   <wvobject type="other" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/mii_start_lane">
+      <obj_property name="ElementShortName">mii_start_lane</obj_property>
+      <obj_property name="ObjectShortName">mii_start_lane</obj_property>
+   </wvobject>
+   <wvobject type="other" fp_name="/mii_axi4_stream_adapter_tb/dut/narrow/num_ipgs">
+      <obj_property name="ElementShortName">num_ipgs</obj_property>
+      <obj_property name="ObjectShortName">num_ipgs</obj_property>
    </wvobject>
 </wave_config>
