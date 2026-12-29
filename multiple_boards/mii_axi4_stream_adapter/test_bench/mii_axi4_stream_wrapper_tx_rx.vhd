@@ -47,7 +47,7 @@ use xpm.vcomponents.all;
 entity mii_axi4_stream_wrapper_tx_rx is
     generic (TDATA_NUM_BYTES : integer);
     Port ( -- Common to all interfaces
-           clock : std_logic;
+           clock : in std_logic;
            nreset : in STD_LOGIC;
            -- Slave AXI4 stream which is the input for the Ethernet frames to send
            s_tdata : in STD_LOGIC_VECTOR ((TDATA_NUM_BYTES * 8) - 1 downto 0);
@@ -88,13 +88,26 @@ architecture Behavioral of mii_axi4_stream_wrapper_tx_rx is
     signal rx_fifo_tlast : STD_LOGIC;
     signal rx_fifo_tvalid : STD_LOGIC;
     signal rx_fifo_tkeep : STD_LOGIC_VECTOR (TDATA_NUM_BYTES - 1 downto 0);
+    
+    -- For monitoring the IPG.
+    -- Need to use DONT_TOUCH to preserve them for monitoring in post-synthesis or post-implementation simulation,
+    -- given that are not output from the test harness module.
+    signal min_ipg : integer;
+    signal current_ipg: integer;
+    signal mii_start_lane : integer;
+    signal num_ipgs : integer;
+    signal update_min_ipg : boolean;
+    attribute DONT_TOUCH of min_ipg : signal is "TRUE";
+    attribute DONT_TOUCH of current_ipg: signal is "TRUE";
+    attribute DONT_TOUCH of mii_start_lane: signal is "TRUE";
+    attribute DONT_TOUCH of num_ipgs: signal is "TRUE";
 begin
     -- Connect a stream packet FIFO between the input and axi4_to_mii, to ensure
     -- always see a complete packet.
     tx_fifo : xpm_fifo_axis
         generic map (CLOCKING_MODE => "common_clock",
                      PACKET_FIFO => "true",
-                     FIFO_DEPTH => 16384, -- Enough for several packets
+                     FIFO_DEPTH => 65536 / TDATA_NUM_BYTES, -- Enough for several packets
                      TDATA_WIDTH => TDATA_NUM_BYTES * 8,
                      EN_SIM_ASSERT_ERR => "fatal",
                      SIM_ASSERT_CHK => 1)
@@ -132,6 +145,84 @@ begin
                   tx_mii_d => mii_d,
                   tx_mii_c => mii_c);
 
+    -- Perform monitoring of the MII signals, to assist with checking the operation.
+    -- Currently only checks the IPG.
+    mii_monitor: process (clock)
+        subtype byte_type is STD_LOGIC_VECTOR (7 downto 0);
+        subtype bit_vector_type is STD_LOGIC_VECTOR ((TDATA_NUM_BYTES * 8) - 1 downto 0); 
+
+        -- Control symbols
+        constant mii_idle      : byte_type := x"07";
+        constant mii_start     : byte_type := x"FB";
+        constant mii_terminate : byte_type := x"FD";
+
+        -- Get one byte from bit vector
+        function get_byte (data : in bit_vector_type; index : in integer) return byte_type is
+        begin
+            return data (((index + 1) * 8) - 1 downto index * 8);
+        end get_byte;
+
+        variable min_ipg_int : integer;
+        variable current_ipg_int : integer;
+        variable control_symbol : byte_type;
+        variable current_ipg_int_del : integer;
+    begin
+        if (clock'EVENT and clock = '1') then
+            if nreset = '0' then
+                min_ipg_int := integer'high;
+                current_ipg_int := 0;
+                num_ipgs <= 0;
+            else
+                update_min_ipg <= false;
+                for i in 0 to TDATA_NUM_BYTES - 1 loop
+                    if mii_c(i) = '1' then
+                        control_symbol  := get_byte (data => mii_d, index => i);
+                        if control_symbol = mii_terminate then
+                            -- Reset the IPG count when see a terminate of an Ethernet frame
+                            current_ipg_int := 0;
+                        elsif control_symbol = mii_idle then
+                            -- Count idles within one IPG
+                            current_ipg_int := current_ipg_int + 1;
+                        elsif control_symbol = mii_start then
+                            -- The start of the next Ethernet frame is the end of a IPG
+                            mii_start_lane <= i;
+                            num_ipgs <= num_ipgs + 1;
+                            
+                            -- Check the start is received only within the expected lane
+                            assert i = 0 or i = 4
+                                report "MII start on unexpected lane " & integer'image(i) severity failure;
+                            
+                            -- Check the minimum valid IPG is not violated.
+                            -- If the axi4_stream_to_mii module is changed to implement a Deficit Idle Counter (DIC)
+                            -- then this check should fail unless modified to check the average IPG.
+                            assert current_ipg_int >= 12
+                                report "IPG " & integer'image (current_ipg_int) & " too short" severity failure;
+                            
+                            -- Maintain the minimum IPG seen during the test
+                            update_min_ipg <= current_ipg_int < min_ipg_int;
+                        end if;
+                    end if;
+                end loop;
+
+                -- Maintain the minimum IPG seen during the test.
+                -- @todo This doesn't meet setup .timing at a 312.5 MHz clock.
+                --       Pipelining updating min_ipg_int reduced the setup violation.
+                --       The timing violation doesn't cause an issue since this is only test bench
+                --       code to allow behavioral, post-synthesis functional or post-implementation functional simulation.
+                --       Would need fixing to allow post-synthesis timing or post-implementation timing simulation. 
+                --       Could potentially move maintaining the minimum up a level which isn't sythensised.
+                if update_min_ipg then
+                    min_ipg_int := current_ipg_int_del;
+                end if;
+                current_ipg_int_del := current_ipg_int;
+            end if;
+
+            min_ipg <= min_ipg_int;
+            current_ipg <= current_ipg_int_del;
+        end if;
+        
+    end process mii_monitor;
+
     -- The MII to AXI4 stream adapter under test.
     -- It's MII input is connecte to the MII output from axi4_to_mii, and
     -- runs off the the same clock since aren't testing the 10GBase-R block.
@@ -151,7 +242,7 @@ begin
     rx_fifo : xpm_fifo_axis
         generic map (CLOCKING_MODE => "common_clock",
                      PACKET_FIFO => "false",
-                     FIFO_DEPTH => 16384, -- Enough for several packets
+                     FIFO_DEPTH => 65536 / TDATA_NUM_BYTES, -- Enough for several packets
                      TDATA_WIDTH => TDATA_NUM_BYTES * 8,
                      EN_SIM_ASSERT_ERR => "fatal",
                      SIM_ASSERT_CHK => 1)
